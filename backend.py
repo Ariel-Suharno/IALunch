@@ -27,6 +27,7 @@ CHEF_SELECTION_CATEGORIES = {
 FULTON_CHEF_SELECTION_REPLACEMENT_TERMS = {
     "southern breaded thigh": (("breaded", "chicken", "thigh"),),
     "hot sandwich": (("sandwich",), ("burger",), ("hot dog",)),
+    "wings": (("wing",),),
 }
 
 
@@ -748,7 +749,11 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
 
 
 def get_line(food):
-    food = re.split(r"\s+(?:w/|with)\s+", food.lower(), maxsplit=1)[0]
+    food = food.casefold()
+    if "waffle" in food:
+        return "Hot Spot"
+
+    food = re.split(r"\s+(?:w/|with)\s+", food, maxsplit=1)[0]
 
     if "baked beans" in food:
         return "Sides"

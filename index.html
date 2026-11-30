@@ -50,6 +50,17 @@
 </button>
 <button
     type="button"
+    id="menuSourcesTab"
+    class="info-tab"
+    role="tab"
+    aria-selected="false"
+    aria-controls="menuSourcesPanel"
+    tabindex="-1"
+    onclick="selectInfoTab(this)">
+    Menu Sources
+</button>
+<button
+    type="button"
     id="specialDietsTab"
     class="info-tab"
     role="tab"
@@ -76,6 +87,34 @@ ${menu_tags}
     tabindex="0"
     hidden>
 ${prices}
+</section>
+<section
+    id="menuSourcesPanel"
+    class="info-panel"
+    role="tabpanel"
+    aria-labelledby="menuSourcesTab"
+    tabindex="0"
+    hidden>
+<div class="source-links">
+<a
+    class="source-link-card"
+    href="https://nutrition.fultonschools.org/MenuCalendar"
+    target="_blank"
+    rel="noopener noreferrer">
+    <strong>Fulton County School Nutrition</strong>
+    <span>Main source for daily lunch offerings and school-closure notes.</span>
+    <span class="source-link-action">Open the Fulton County menu →</span>
+</a>
+<a
+    class="source-link-card"
+    href="https://schools.mealviewer.com/school/InnovationAcademyHigh"
+    target="_blank"
+    rel="noopener noreferrer">
+    <strong>MealViewer</strong>
+    <span>Adds available allergen and dietary details, snacks, and nutrition information.</span>
+    <span class="source-link-action">Open the Innovation Academy menu →</span>
+</a>
+</div>
 </section>
 <section
     id="specialDietsPanel"

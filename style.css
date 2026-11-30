@@ -65,6 +65,38 @@ li{
     min-width:0;
 }
 
+.source-links{
+    display:grid;
+    gap:8px;
+}
+
+.source-link-card{
+    display:grid;
+    gap:4px;
+    padding:9px 10px;
+    border:1px solid #cbd5dc;
+    border-radius:6px;
+    background:#ffffff;
+    color:#234b64;
+    font-size:.9rem;
+    line-height:1.35;
+    text-decoration:none;
+}
+
+.source-link-card:hover{
+    background:#f4f8fb;
+}
+
+.source-link-card:focus-visible{
+    outline:3px solid #8a641d;
+    outline-offset:1px;
+}
+
+.source-link-action{
+    color:#1565c0;
+    font-weight:bold;
+}
+
 .top-cards{
     margin:0 16px 30px;
 }
@@ -75,7 +107,7 @@ li{
     grid-template-rows:minmax(0, 1fr);
     width:100%;
     max-width:700px;
-    height:220px;
+    height:270px;
     margin:0 auto;
     background:#ffffff;
     border:1px solid #3d79b3;

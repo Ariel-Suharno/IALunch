@@ -5,7 +5,38 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import backend
-from app import render_menu
+from app import render_menu, render_page
+
+
+class MenuSourceCardTests(unittest.TestCase):
+    def test_menu_sources_tab_links_to_both_menus_and_summarizes_their_data(self):
+        rendered = render_page({})
+
+        self.assertLess(
+            rendered.index("Meal Prices"),
+            rendered.index("Menu Sources"),
+        )
+        self.assertLess(
+            rendered.index("Menu Sources"),
+            rendered.index("Special Dietary Accommodations"),
+        )
+        self.assertIn('id="menuSourcesPanel"', rendered)
+        self.assertIn(
+            'href="https://nutrition.fultonschools.org/MenuCalendar"',
+            rendered,
+        )
+        self.assertIn(
+            "Main source for daily lunch offerings and school-closure notes.",
+            rendered,
+        )
+        self.assertIn(
+            'href="https://schools.mealviewer.com/school/InnovationAcademyHigh"',
+            rendered,
+        )
+        self.assertIn(
+            "Adds available allergen and dietary details, snacks, and nutrition information.",
+            rendered,
+        )
 
 
 class ChefSelectionReplacementTests(unittest.TestCase):
@@ -82,6 +113,40 @@ class ChefSelectionReplacementTests(unittest.TestCase):
             ],
         )
 
+    def test_fulton_chef_selection_wings_use_mealviewer_wing_flavors(self):
+        merged = backend.merge_week_menus(
+            {"Thursday 19": ["Chef Selection Wings"]},
+            {
+                "Thursday 19": {
+                    "foods": ["Buffalo Wings", "Oven Roasted Wings"],
+                    "snacks": [],
+                    "chef_selections": {},
+                }
+            },
+        )
+
+        self.assertEqual(
+            merged["Thursday 19"]["foods"],
+            ["Buffalo Wings", "Oven Roasted Wings"],
+        )
+
+    def test_wings_selection_is_kept_when_mealviewer_has_no_wing_items(self):
+        merged = backend.merge_week_menus(
+            {"Thursday 19": ["Chef Selection Wings"]},
+            {
+                "Thursday 19": {
+                    "foods": ["Steamed Rice"],
+                    "snacks": [],
+                    "chef_selections": {},
+                }
+            },
+        )
+
+        self.assertIn(
+            "Chef Selection Wings",
+            merged["Thursday 19"]["foods"],
+        )
+
     def test_unmatched_fulton_chef_selection_is_kept_as_fallback(self):
         merged = backend.merge_week_menus(
             {"Thursday 19": ["Chef Selection Southern Breaded Thigh"]},
@@ -129,6 +194,18 @@ class MeatTagTests(unittest.TestCase):
                 {"item_Name": "Veggie Burger (V)", "item_Type": "Entree"}
             ),
             [],
+        )
+
+
+class CafeteriaLineTests(unittest.TestCase):
+    def test_tenders_with_belgian_waffle_are_in_hot_spot(self):
+        self.assertEqual(
+            backend.get_line("Chicken Tenders w/ Belgian Waffle"),
+            "Hot Spot",
+        )
+        self.assertEqual(
+            backend.get_line("Chicken Tenders"),
+            "Go Go Gourmet",
         )
 
 
