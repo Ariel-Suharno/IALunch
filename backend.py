@@ -28,11 +28,16 @@ FULTON_CHEF_SELECTION_REPLACEMENT_TERMS = {
     "southern breaded thigh": (("breaded", "chicken", "thigh"),),
     "hot sandwich": (("sandwich",), ("burger",), ("hot dog",)),
     "wings": (("wing",),),
+    "bites": (("bites",),),
 }
 
 
 def normalize_chef_selection_category(category):
     return " ".join(category.casefold().split())
+
+
+def is_semester_menu_text(text):
+    return "semester" in str(text).casefold()
 
 
 def get_innovation_html():
@@ -72,6 +77,9 @@ def get_innovation_html():
 def clean(text):
     text = text.replace("*NEW*", "").strip()
     text = re.sub(r",\s*Big Daddy's \(8\)$", "", text).strip()
+
+    if is_semester_menu_text(text):
+        return None
 
     if "$" in text:
         return None
@@ -267,7 +275,7 @@ def get_current_week_menu():
         if line.strip()
     ]
 
-    #today = datetime.now() + timedelta(days=14)
+    #today = datetime.now() + timedelta(days=7)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     week_headers = []
@@ -341,7 +349,7 @@ def get_current_week_menu():
 
 
 def get_mealviewer_week_menu():
-    #today = datetime.now() + timedelta(days=14)
+    #today = datetime.now() + timedelta(days=7)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
@@ -412,6 +420,7 @@ def get_mealviewer_week_menu():
                     item_type = item.get("item_Type", "").strip().lower()
                     if (
                         name
+                        and not is_semester_menu_text(name)
                         and item_type != "condiments"
                         and item.get("mvS_Visible", True)
                     ):
@@ -628,6 +637,9 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
             calories=None,
             is_cold_meal=False,
         ):
+            if is_semester_menu_text(food):
+                return
+
             key = normalize(food)
             if not key:
                 return
@@ -809,7 +821,9 @@ def get_line(food):
         "breadstick"
     ]
 
-    chop_it = []
+    chop_it = [
+        "chef salad",
+    ]
 
     sides = [
         "tater",

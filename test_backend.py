@@ -39,7 +39,113 @@ class MenuSourceCardTests(unittest.TestCase):
         )
 
 
+class YearBoundaryScraperTests(unittest.TestCase):
+    def test_scrapers_handle_empty_menus_during_week_crossing_into_2027(self):
+        class JanOneDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2027, 1, 1)
+
+        fulton_html = (
+            "<div>Monday 28</div>"
+            "<div>Tuesday 29</div>"
+            "<div>Wednesday 30</div>"
+            "<div>Thursday 31</div>"
+            "<div>Friday 1</div>"
+        )
+        mealviewer_response = io.BytesIO(
+            json.dumps({"menuSchedules": []}).encode()
+        )
+
+        with (
+            patch("backend.datetime", JanOneDateTime),
+            patch("backend.get_innovation_html", return_value=fulton_html),
+        ):
+            fulton_menu = backend.get_current_week_menu()
+
+        with (
+            patch("backend.datetime", JanOneDateTime),
+            patch("backend.urlopen", return_value=mealviewer_response) as urlopen,
+        ):
+            mealviewer_menu = backend.get_mealviewer_week_menu()
+
+        self.assertEqual(
+            fulton_menu,
+            {
+                "Monday 28": [],
+                "Tuesday 29": [],
+                "Wednesday 30": [],
+                "Thursday 31": [],
+                "Friday 1": [],
+            },
+        )
+        request = urlopen.call_args.args[0]
+        self.assertIn("/12-28-2026/01-03-2027/1", request.full_url)
+        self.assertEqual(mealviewer_menu, {})
+
+        merged = backend.merge_week_menus(fulton_menu, mealviewer_menu)
+        self.assertEqual(
+            list(merged),
+            ["Monday 28", "Tuesday 29", "Wednesday 30", "Thursday 31", "Friday 1"],
+        )
+        self.assertTrue(
+            all(day["foods"] == [] for day in merged.values())
+        )
+
+
+class SemesterItemFilterTests(unittest.TestCase):
+    def test_clean_rejects_semester_text_case_insensitively(self):
+        self.assertIsNone(
+            backend.clean("Last Day of the First Semester")
+        )
+        self.assertIsNone(
+            backend.clean("SEMESTER EXAM SCHEDULE")
+        )
+
+    def test_merge_filters_semester_items_from_both_menu_sources(self):
+        merged = backend.merge_week_menus(
+            {
+                "Thursday 18": [
+                    "Last Day of the First Semester",
+                    "Cheese Pizza",
+                ]
+            },
+            {
+                "Thursday 18": {
+                    "foods": [
+                        "Spring Semester Assembly",
+                        "Chicken Sandwich",
+                    ],
+                    "snacks": [],
+                    "chef_selections": {},
+                }
+            },
+        )
+
+        self.assertEqual(
+            merged["Thursday 18"]["foods"],
+            ["Cheese Pizza", "Chicken Sandwich"],
+        )
+
+
 class ChefSelectionReplacementTests(unittest.TestCase):
+    def test_fulton_bites_selection_is_replaced_by_chipotle_chicken_bites(self):
+        merged = backend.merge_week_menus(
+            {"Tuesday 9": ["Chef Selection Bites"]},
+            {
+                "Tuesday 9": {
+                    "foods": ["Chipotle Chicken Bites"],
+                    "snacks": [],
+                    "chef_selections": {},
+                }
+            },
+        )
+
+        self.assertEqual(
+            merged["Tuesday 9"]["foods"],
+            ["Chipotle Chicken Bites"],
+        )
+
     def test_mealviewer_category_matching_ignores_case(self):
         monday = datetime.now() - timedelta(days=datetime.now().weekday())
         response_data = {
@@ -198,6 +304,12 @@ class MeatTagTests(unittest.TestCase):
 
 
 class CafeteriaLineTests(unittest.TestCase):
+    def test_chef_salad_with_sunflower_seeds_is_in_lettuce_chop_it(self):
+        self.assertEqual(
+            backend.get_line("Chef Salad w/ Sunflower Seeds"),
+            "Lettuce Chop It",
+        )
+
     def test_tenders_with_belgian_waffle_are_in_hot_spot(self):
         self.assertEqual(
             backend.get_line("Chicken Tenders w/ Belgian Waffle"),
