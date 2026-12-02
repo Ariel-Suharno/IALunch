@@ -22,6 +22,10 @@ body{
     margin: 0;
 }
 
+[hidden]{
+    display:none !important;
+}
+
 .page-content{
     padding:20px;
 }
@@ -483,7 +487,7 @@ li{
     border-bottom:1px solid #e5e7eb;
 }
 
-.snack-group-title{
+.category-group-title{
     margin:0;
     padding:10px 10px 2px;
     font-size:1rem;
@@ -501,7 +505,7 @@ li{
     padding:0 10px 6px;
 }
 
-.line-card ul.snack-group-items{
+.line-card ul.category-group-items{
     padding:0 10px 8px 30px;
 }
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 import json
 import os
@@ -107,6 +107,38 @@ def get_snack_category(food):
     return "Snacks"
 
 
+def get_side_category(food):
+    name = food.casefold()
+    if "juice" in name or "slush" in name or "fruit punch" in name:
+        return "Juice"
+    if any(term in name for term in ("carrot", "cucumber", "tomato")):
+        return "Vegetables"
+    if any(
+        term in name
+        for term in (
+            "fruit",
+            "apple",
+            "orange",
+            "peach",
+            "pear",
+            "pineapple",
+            "grape",
+            "banana",
+            "melon",
+            "berry",
+            "berries",
+            "mango",
+            "cherry",
+            "kiwi",
+            "plum",
+            "mandarin",
+            "tangerine",
+        )
+    ):
+        return "Fruits"
+    return "Vegetables"
+
+
 def render_menu_item(
     food,
     allergens_by_food,
@@ -118,7 +150,11 @@ def render_menu_item(
     item_tags = dietary_by_food.get(food, [])
     meat_tags = [tag for tag in item_tags if tag.casefold() in MEAT_TAGS]
     dietary_tags = [tag for tag in item_tags if tag.casefold() not in MEAT_TAGS]
-    filter_tags = list(dict.fromkeys([*allergens, *item_tags]))
+    filter_tags = list(
+        dict.fromkeys(
+            get_filter_tag_key(tag) for tag in [*allergens, *item_tags]
+        )
+    )
     if allergens:
         allergen_details = render_item_badges(allergens)
     elif food in allergens_by_food:
@@ -187,6 +223,15 @@ def get_menu_tags(menu):
     return sorted(tags)
 
 
+def get_filter_tag_key(tag):
+    tag_key = " ".join(str(tag).strip().casefold().split())
+    return {
+        "eggs": "egg",
+        "peanuts": "peanut",
+        "tree nuts": "tree nut",
+    }.get(tag_key, tag_key)
+
+
 def render_allergen_legend(menu):
     tags = get_menu_tags(menu)
     dietary_tags = {
@@ -223,14 +268,19 @@ def render_allergen_legend(menu):
 
 
 def render_filter_options(menu):
-    tags = get_menu_tags(menu)
+    tags_by_key = {}
+    for tag in get_menu_tags(menu):
+        tags_by_key.setdefault(get_filter_tag_key(tag), tag)
     return "".join(
         '<label class="filter-option">'
         f'<input type="checkbox" class="ingredient-filter" '
         'onchange="applyIngredientFilters()" '
-        f'value="{escape(tag, quote=True)}">'
+        f'value="{escape(tag_key, quote=True)}">'
         f'<span>{escape(tag)}</span></label>'
-        for tag in tags
+        for tag_key, tag in sorted(
+            tags_by_key.items(),
+            key=lambda entry: entry[1].casefold(),
+        )
     ) or '<p>No ingredient tags available.</p>'
 
 
@@ -243,8 +293,10 @@ def render_menu(menu):
             f'<p>{escape(menu["Error"][0])}</p></div>'
         )
     else:
-        today_name = datetime.now().strftime("%A")
-        current_month = datetime.now().strftime("%b")
+        today = datetime.now()
+        today_name = today.strftime("%A")
+        monday = today - timedelta(days=today.weekday())
+        weekdays = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
         display_order = [
             "Academy Eats",
             "Hot Spot",
@@ -284,8 +336,9 @@ def render_menu(menu):
             else:
                 card_class = 'class="card future-day" style="display:none;"'
 
-            day_name, day_number = day.split()
-            pretty_day = f"{day_name} ({current_month} {day_number})"
+            day_name, _day_number = day.split()
+            day_date = monday + timedelta(days=weekdays.index(day_name))
+            pretty_day = f"{day_name} ({day_date.strftime('%b')} {day_date.day})"
             thanksgiving = any(
                 food.casefold() == "thanksgiving"
                 for food in foods
@@ -362,8 +415,8 @@ def render_menu(menu):
                         if not foods_in_category:
                             continue
                         output.append(
-                            f'<h4 class="snack-group-title">{category}</h4>'
-                            '<ul class="snack-group-items">'
+                            f'<h4 class="category-group-title">{category}</h4>'
+                            '<ul class="category-group-items">'
                         )
                         output.extend(
                             render_menu_item(
@@ -377,6 +430,32 @@ def render_menu(menu):
                         output.append('</ul>')
                     if large_snack_list:
                         output.append('</div></details>')
+                    output.append('</div>')
+                elif line_name == "Sides":
+                    side_groups = {
+                        category: []
+                        for category in ("Vegetables", "Fruits", "Juice")
+                    }
+                    for food in lines[line_name]:
+                        side_groups[get_side_category(food)].append(food)
+
+                    for category, foods_in_category in side_groups.items():
+                        if not foods_in_category:
+                            continue
+                        output.append(
+                            f'<h4 class="category-group-title">{category}</h4>'
+                            '<ul class="category-group-items">'
+                        )
+                        output.extend(
+                            render_menu_item(
+                                food,
+                                allergens_by_food,
+                                dietary_by_food,
+                                calories_by_food,
+                            )
+                            for food in foods_in_category
+                        )
+                        output.append('</ul>')
                     output.append('</div>')
                 else:
                     output.append('<ul>')

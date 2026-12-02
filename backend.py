@@ -16,6 +16,19 @@ MEAL_PRICES = {
 }
 
 CHEF_SELECTION_SALADS = "Chef Selection Salads"
+NON_MEAT_MARKERS = (
+    "vegetarian",
+    "veggie",
+    "vegan",
+    "plant-based",
+    "plant based",
+    "meatless",
+    "black bean",
+    "beyond",
+    "impossible",
+    "non-meat",
+    "non meat",
+)
 
 CHEF_SELECTION_CATEGORIES = {
     "Chef Selection Hot Sandwich",
@@ -150,18 +163,31 @@ def get_item_calories(item):
     return int(calories) if calories.is_integer() else calories
 
 
+def item_flag_is_true(item, flag):
+    value = item.get(flag)
+    return value is True or str(value).strip().casefold() in {"true", "1", "yes"}
+
+
 def get_item_dietary_tags(item):
     name = item.get("item_Name", "").strip()
     item_type = item.get("item_Type", "").strip().casefold()
     normalized_name = name.casefold()
 
-    if "vegan" in item_type or re.search(r"\(vegan\)\s*$", normalized_name):
+    if (
+        item_flag_is_true(item, "vegan")
+        or "vegan" in item_type
+        or "vegan" in normalized_name
+    ):
         return ["Vegan"]
 
-    if any(marker in normalized_name or marker in item_type for marker in (
-        "vegetarian",
-        "veggie",
-    )):
+    if (
+        item_flag_is_true(item, "vegetarian")
+        or any(
+            marker in normalized_name or marker in item_type
+            for marker in NON_MEAT_MARKERS
+        )
+        or re.search(r"\(\s*v\s*\)\s*$", normalized_name)
+    ):
         return ["Vegetarian"]
 
     return []
@@ -172,22 +198,8 @@ def get_item_meat_tags(item):
     item_type = item.get("item_Type", "").strip().casefold()
     normalized_name = name.casefold()
 
-    non_meat_markers = (
-        "vegetarian",
-        "veggie",
-        "vegan",
-        "plant-based",
-        "plant based",
-        "meatless",
-        "black bean",
-        "beyond",
-        "impossible",
-        "non-meat",
-        "non meat",
-    )
     vegetarian_or_vegan = any(
-        item.get(flag) is True
-        or str(item.get(flag, "")).strip().casefold() in {"true", "1", "yes"}
+        item_flag_is_true(item, flag)
         for flag in ("vegetarian", "vegan")
     )
     if (
@@ -195,7 +207,7 @@ def get_item_meat_tags(item):
         or re.search(r"\(\s*v\s*\)\s*$", normalized_name)
         or any(
             marker in normalized_name or marker in item_type
-            for marker in non_meat_markers
+            for marker in NON_MEAT_MARKERS
         )
     ):
         return []
@@ -616,6 +628,12 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
             food = re.sub(r"\s+with\s+.*$", "", food)
             return re.sub(r"[^a-z0-9]", "", food)
 
+        mealviewer_foods_by_key = {}
+        for mealviewer_food in mealviewer_foods:
+            mealviewer_foods_by_key.setdefault(
+                normalize(mealviewer_food),
+                [],
+            ).append(mealviewer_food)
         chef_salad_keys = {
             normalize(food)
             for food in chef_selections.get(CHEF_SELECTION_SALADS, [])
@@ -650,6 +668,18 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
                     index = merged_foods.index(existing_food)
                     merged_foods[index] = food
                     seen[key] = food
+                    for metadata in (
+                        merged_allergens,
+                        merged_dietary,
+                        merged_calories,
+                    ):
+                        if existing_food in metadata:
+                            metadata[food] = metadata.pop(existing_food)
+                    if existing_food in merged_cold_meals:
+                        merged_cold_meals.remove(existing_food)
+                        merged_cold_meals.add(food)
+                    if existing_food in merged_snacks:
+                        merged_snacks[merged_snacks.index(existing_food)] = food
                     existing_food = food
                 if is_snack and existing_food not in merged_snacks:
                     merged_snacks.append(existing_food)
@@ -725,7 +755,55 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
                         is_cold_meal=replacement in cold_meals,
                     )
             else:
-                add_food(food)
+                matched_foods = mealviewer_foods_by_key.get(
+                    normalize(food),
+                    [],
+                )
+                matched_tags = {
+                    tag.casefold()
+                    for matched_food in matched_foods
+                    for tag in dietary_by_food.get(matched_food, [])
+                }
+                dietary_tags = (
+                    []
+                    if matched_tags.intersection({"vegetarian", "vegan"})
+                    else get_item_meat_tags({"item_Name": food})
+                )
+
+                component_match = re.search(
+                    r"\s+(?:w/|with)\s+(.+)$",
+                    food,
+                    flags=re.IGNORECASE,
+                )
+                component_foods = (
+                    mealviewer_foods_by_key.get(
+                        normalize(component_match.group(1)),
+                        [],
+                    )
+                    if component_match
+                    else []
+                )
+                component_allergens = []
+                component_dietary_tags = []
+                has_component_allergen_data = False
+                for component_food in component_foods:
+                    if component_food in allergens_by_food:
+                        has_component_allergen_data = True
+                        component_allergens.extend(
+                            allergens_by_food[component_food]
+                        )
+                    component_dietary_tags.extend(
+                        dietary_by_food.get(component_food, [])
+                    )
+
+                add_food(
+                    food,
+                    allergens=component_allergens,
+                    has_allergen_data=has_component_allergen_data,
+                    dietary_tags=list(
+                        dict.fromkeys(dietary_tags + component_dietary_tags)
+                    ),
+                )
 
         for food in mealviewer_foods:
             add_food(
