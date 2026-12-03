@@ -97,7 +97,7 @@ def get_snack_category(food):
         "beverage", "20oz", "10oz", "soda", "coke", "cola", "gatorade",
         "juice", "tea", "lemonade", "latte", "powerade", "sprite", "fanta",
         "mello yello", "pibb", "sparkling ice", "vitamin water", "dasani",
-        "propel", "smartwater", "water",
+        "propel", "smartwater", "topo chico", "water",
     )
     if any(
         re.search(rf"(?<!\w){re.escape(term)}(?!\w)", name)
@@ -267,13 +267,16 @@ def render_allergen_legend(menu):
     )
 
 
-def render_filter_options(menu):
+def render_filter_options(menu, include=False):
     tags_by_key = {}
     for tag in get_menu_tags(menu):
         tags_by_key.setdefault(get_filter_tag_key(tag), tag)
+    filter_class = (
+        "ingredient-include-filter" if include else "ingredient-filter"
+    )
     return "".join(
         '<label class="filter-option">'
-        f'<input type="checkbox" class="ingredient-filter" '
+        f'<input type="checkbox" class="{filter_class}" '
         'onchange="applyIngredientFilters()" '
         f'value="{escape(tag_key, quote=True)}">'
         f'<span>{escape(tag)}</span></label>'
@@ -493,6 +496,7 @@ def render_page(menu):
         menu_tags=render_allergen_legend(menu),
         prices=prices,
         filters=render_filter_options(menu),
+        include_filters=render_filter_options(menu, include=True),
         menu=render_menu(menu),
     )
 

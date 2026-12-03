@@ -91,8 +91,14 @@ class SideCategoryRenderingTests(unittest.TestCase):
                         "Apple Juice",
                         "Fruit Punch",
                         "20oz Coke",
+                        "Topo Chico Mineral Water",
+                        "Topo Chico Sabores",
                     ],
-                    "snacks": ["20oz Coke"],
+                    "snacks": [
+                        "20oz Coke",
+                        "Topo Chico Mineral Water",
+                        "Topo Chico Sabores",
+                    ],
                 }
             }
         )
@@ -119,9 +125,49 @@ class SideCategoryRenderingTests(unittest.TestCase):
         self.assertIn("Fruit Punch", juice_html)
         self.assertIn('<h4 class="category-group-title">Drinks</h4>', rendered)
         self.assertIn("20oz Coke", rendered)
+        drinks_html = rendered.split(
+            '<h4 class="category-group-title">Drinks</h4>', 1
+        )[1].split("</ul>", 1)[0]
+        self.assertIn("Topo Chico Mineral Water", drinks_html)
+        self.assertIn("Topo Chico Sabores", drinks_html)
 
 
 class FilterTagNormalizationTests(unittest.TestCase):
+    def test_filter_panel_offers_include_and_exclude_options(self):
+        rendered = render_page(
+            {
+                "Monday 1": {
+                    "foods": ["Chicken Wings", "Pork Sausage"],
+                    "dietary": {
+                        "Chicken Wings": ["Chicken"],
+                        "Pork Sausage": ["Pork"],
+                    },
+                }
+            }
+        )
+
+        self.assertEqual(rendered.count('<details class="filter-dropdown">'), 2)
+        self.assertIn("<summary>Include ingredients</summary>", rendered)
+        self.assertIn("<summary>Exclude ingredients</summary>", rendered)
+        self.assertIn(
+            "<legend>Include items containing any of</legend>",
+            rendered,
+        )
+        self.assertIn(
+            '<input type="checkbox" class="ingredient-include-filter" '
+            'onchange="applyIngredientFilters()" value="chicken">',
+            rendered,
+        )
+        self.assertIn(
+            "<legend>Exclude items containing any of</legend>",
+            rendered,
+        )
+        self.assertIn(
+            '<input type="checkbox" class="ingredient-filter" '
+            'onchange="applyIngredientFilters()" value="pork">',
+            rendered,
+        )
+
     def test_equivalent_allergen_names_share_one_filter_value(self):
         menu = {
             "Monday 1": {
@@ -374,6 +420,126 @@ class ChefSelectionReplacementTests(unittest.TestCase):
 
 
 class MeatTagTests(unittest.TestCase):
+    def test_shared_deli_choice_description_does_not_add_other_meats(self):
+        description = (
+            "Chef's selection choice of a Turkey & Cheese Sub, "
+            "Black Forest Chicken & Cheese Sub, or Garden Sub. "
+            "Options vary daily."
+        )
+
+        self.assertEqual(
+            backend.get_item_meat_tags(
+                {
+                    "item_Name": "Deli Line Turkey & Cheese Sub",
+                    "item_Type": "Fresh Deli Subs",
+                    "description": description,
+                }
+            ),
+            ["Turkey"],
+        )
+        self.assertEqual(
+            backend.get_item_meat_tags(
+                {
+                    "item_Name": "Deli Black Forest Chicken & Cheese Sub",
+                    "item_Type": "Fresh Deli Subs",
+                    "description": description,
+                }
+            ),
+            ["Chicken"],
+        )
+
+    def test_mealviewer_turkey_allergen_becomes_bbq_texas_fries_meat_tag(self):
+        monday = datetime.now() - timedelta(days=datetime.now().weekday())
+        response_data = {
+            "menuSchedules": [
+                {
+                    "dateInformation": {
+                        "dateFull": monday.strftime("%Y-%m-%dT00:00:00")
+                    },
+                    "menuBlocks": [
+                        {
+                            "blockName": "Lunch",
+                            "cafeteriaLineList": {
+                                "data": [
+                                    {
+                                        "foodItemList": {
+                                            "data": [
+                                                {
+                                                    "item_Name": "BBQ Texas Fries",
+                                                    "item_Type": "Entree",
+                                                    "description": (
+                                                        "Fries topped with savory "
+                                                        "turkey BBQ and queso blanco."
+                                                    ),
+                                                    "mvS_Visible": True,
+                                                    "allergens": [
+                                                        {
+                                                            "name": "Milk",
+                                                            "value": True,
+                                                        },
+                                                        {
+                                                            "name": "Soybean oil",
+                                                            "value": True,
+                                                        },
+                                                    ],
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ]
+                            },
+                        }
+                    ],
+                }
+            ]
+        }
+
+        with patch(
+            "backend.urlopen",
+            return_value=io.BytesIO(json.dumps(response_data).encode()),
+        ):
+            mealviewer_menu = backend.get_mealviewer_week_menu()
+
+        day = f"{monday.strftime('%A')} {monday.day}"
+        merged = backend.merge_week_menus(
+            {day: ["BBQ Texas Fries", "Cheese Pizza"]},
+            mealviewer_menu,
+        )
+
+        self.assertEqual(
+            merged[day]["allergens"]["BBQ Texas Fries"],
+            ["Milk", "Soybean oil"],
+        )
+        self.assertEqual(merged[day]["dietary"]["BBQ Texas Fries"], ["Turkey"])
+        rendered = render_menu(merged)
+        self.assertIn(
+            '<div class="item-meat-tags">'
+            '<span class="badge allergen allergen-turkey">Turkey</span></div>',
+            rendered,
+        )
+
+    def test_meat_allergen_and_inferred_meat_tag_are_not_duplicated(self):
+        merged = backend.merge_week_menus(
+            {"Monday 1": ["Chicken Wings"]},
+            {
+                "Monday 1": {
+                    "foods": ["Chicken Wings"],
+                    "snacks": [],
+                    "allergens": {"Chicken Wings": ["Chicken", "Egg"]},
+                    "dietary": {"Chicken Wings": ["Chicken"]},
+                }
+            },
+        )
+
+        self.assertEqual(
+            merged["Monday 1"]["allergens"]["Chicken Wings"],
+            ["Egg"],
+        )
+        self.assertEqual(
+            merged["Monday 1"]["dietary"]["Chicken Wings"],
+            ["Chicken"],
+        )
+
     def test_composite_fulton_food_gets_tags_from_both_mealviewer_components(self):
         merged = backend.merge_week_menus(
             {"Monday 1": ["Chicken Tenders w/ Belgian Waffle", "Cheese Pizza"]},

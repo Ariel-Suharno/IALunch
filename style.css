@@ -351,6 +351,10 @@ li{
     border:0;
 }
 
+.filter-dropdown + .filter-dropdown{
+    margin-top:12px;
+}
+
 .filter-content legend{
     margin-bottom:8px;
     font-weight:bold;

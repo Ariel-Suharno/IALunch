@@ -29,6 +29,10 @@ NON_MEAT_MARKERS = (
     "non-meat",
     "non meat",
 )
+MEAT_TAG_LABELS = {
+    tag.casefold(): tag
+    for tag in ("Beef", "Chicken", "Turkey", "Pork", "Seafood")
+}
 
 CHEF_SELECTION_CATEGORIES = {
     "Chef Selection Hot Sandwich",
@@ -197,6 +201,13 @@ def get_item_meat_tags(item):
     name = item.get("item_Name", "").strip()
     item_type = item.get("item_Type", "").strip().casefold()
     normalized_name = name.casefold()
+    description = str(item.get("description", "")).casefold()
+    meat_fields = ["item_Name", "item_Type", "ingredients"]
+    if "choice of" not in description and "options vary" not in description:
+        meat_fields.append("description")
+    meat_text = " ".join(
+        str(item.get(field, "")).casefold() for field in meat_fields
+    )
 
     vegetarian_or_vegan = any(
         item_flag_is_true(item, flag)
@@ -234,10 +245,35 @@ def get_item_meat_tags(item):
         tags.append("Beef")
 
     for term, tag in specific_meat_terms:
-        if term in normalized_name or term in item_type:
+        if term in meat_text:
             tags.append(tag)
 
     return list(dict.fromkeys(tags))
+
+
+def deduplicate_tags(tags):
+    unique_tags = []
+    seen = set()
+    for tag in tags:
+        key = str(tag).casefold()
+        if key not in seen:
+            seen.add(key)
+            unique_tags.append(MEAT_TAG_LABELS.get(key, tag))
+    return unique_tags
+
+
+def separate_meat_allergens(allergens):
+    remaining_allergens = []
+    meat_tags = []
+    for allergen in allergens or []:
+        inferred_meat_tags = get_item_meat_tags(
+            {"item_Name": str(allergen)}
+        )
+        if inferred_meat_tags:
+            meat_tags.extend(inferred_meat_tags)
+        else:
+            remaining_allergens.append(allergen)
+    return remaining_allergens, deduplicate_tags(meat_tags)
 
 
 def move_leading_continuations(items, is_food_item):
@@ -287,7 +323,7 @@ def get_current_week_menu():
         if line.strip()
     ]
 
-    #today = datetime.now() + timedelta(days=7)
+    #today = datetime.now() + timedelta(days=21)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     week_headers = []
@@ -361,7 +397,7 @@ def get_current_week_menu():
 
 
 def get_mealviewer_week_menu():
-    #today = datetime.now() + timedelta(days=7)
+    #today = datetime.now() + timedelta(days=21)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
@@ -447,13 +483,17 @@ def get_mealviewer_week_menu():
                             normalize_chef_selection_category(category)
                         )
                         category_items = chef_selections.get(category_key)
-                        item_allergens = get_item_allergens(item)
+                        item_allergens, allergen_meat_tags = (
+                            separate_meat_allergens(get_item_allergens(item))
+                        )
                         item_calories = get_item_calories(item)
                         item_dietary_tags = get_item_dietary_tags(item)
                         item_meat_tags = get_item_meat_tags(item)
-                        combined_tags = list(dict.fromkeys(
-                            item_dietary_tags + item_meat_tags
-                        ))
+                        combined_tags = deduplicate_tags(
+                            item_dietary_tags
+                            + item_meat_tags
+                            + allergen_meat_tags
+                        )
                         if name.lower().startswith(("w/", "with ")):
                             if previous_food:
                                 foods[-1] += " " + name
@@ -657,6 +697,11 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
         ):
             if is_semester_menu_text(food):
                 return
+
+            allergens, allergen_meat_tags = separate_meat_allergens(allergens)
+            dietary_tags = deduplicate_tags(
+                (dietary_tags or []) + allergen_meat_tags
+            )
 
             key = normalize(food)
             if not key:

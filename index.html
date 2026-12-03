@@ -131,20 +131,33 @@ ${prices}
 
 <div class="menu-content">
 <div class="menu-controls">
-<details class="filter-panel">
-<summary>Filter items by ingredients</summary>
+<div class="filter-panel">
+<details class="filter-dropdown">
+<summary>Include ingredients</summary>
 <div class="filter-content">
 <fieldset>
-<legend>Hide items containing</legend>
+<legend>Include items containing any of</legend>
+<div class="filter-options">
+${include_filters}
+</div>
+</fieldset>
+</div>
+</details>
+<details class="filter-dropdown">
+<summary>Exclude ingredients</summary>
+<div class="filter-content">
+<fieldset>
+<legend>Exclude items containing any of</legend>
 <div class="filter-options">
 ${filters}
 </div>
 </fieldset>
+</div>
+</details>
 <div class="filter-actions">
 <button type="button" onclick="clearIngredientFilters()">Clear filters</button>
 </div>
 </div>
-</details>
 
 <button
     id="weekButton"
@@ -294,6 +307,10 @@ document.addEventListener('focusout', event => {
 });
 
 function applyIngredientFilters() {
+    const includedTags = new Set(
+        Array.from(document.querySelectorAll('.ingredient-include-filter:checked'))
+            .map(input => input.value)
+    );
     const excludedTags = new Set(
         Array.from(document.querySelectorAll('.ingredient-filter:checked'))
             .map(input => input.value)
@@ -301,11 +318,26 @@ function applyIngredientFilters() {
 
     document.querySelectorAll('.menu-item').forEach(item => {
         const tags = JSON.parse(item.dataset.tags || '[]');
-        item.hidden = tags.some(tag => excludedTags.has(tag));
+        item.hidden = tags.some(tag => excludedTags.has(tag))
+            || (
+                includedTags.size > 0
+                && !tags.some(tag => includedTags.has(tag))
+            );
     });
 
     document.querySelectorAll('.line-card').forEach(lineCard => {
         const items = Array.from(lineCard.querySelectorAll('.menu-item'));
+        lineCard.querySelectorAll('.category-group-items').forEach(group => {
+            const groupItems = Array.from(group.querySelectorAll('.menu-item'));
+            const groupIsHidden = groupItems.every(item => item.hidden);
+            group.hidden = groupIsHidden;
+
+            const heading = group.previousElementSibling;
+            if (heading && heading.classList.contains('category-group-title')) {
+                heading.hidden = groupIsHidden;
+            }
+        });
+
         if (items.length) {
             lineCard.hidden = items.every(item => item.hidden);
         }
@@ -321,7 +353,9 @@ function applyIngredientFilters() {
 }
 
 function clearIngredientFilters() {
-    document.querySelectorAll('.ingredient-filter').forEach(input => {
+    document.querySelectorAll(
+        '.ingredient-filter, .ingredient-include-filter'
+    ).forEach(input => {
         input.checked = false;
     });
     applyIngredientFilters();
