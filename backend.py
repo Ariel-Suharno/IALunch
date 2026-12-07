@@ -203,7 +203,10 @@ def get_item_meat_tags(item):
     normalized_name = name.casefold()
     description = str(item.get("description", "")).casefold()
     meat_fields = ["item_Name", "item_Type", "ingredients"]
-    if "choice of" not in description and "options vary" not in description:
+    if not any(
+        marker in description
+        for marker in ("choice of", "options vary", "options include")
+    ):
         meat_fields.append("description")
     meat_text = " ".join(
         str(item.get(field, "")).casefold() for field in meat_fields
@@ -228,6 +231,7 @@ def get_item_meat_tags(item):
         ("hamburger", "Beef"),
         ("meatball", "Beef"),
         ("meatloaf", "Beef"),
+        ("steak", "Beef"),
         ("chicken", "Chicken"),
         ("wing", "Chicken"),
         ("turkey", "Turkey"),
@@ -245,7 +249,7 @@ def get_item_meat_tags(item):
         tags.append("Beef")
 
     for term, tag in specific_meat_terms:
-        if term in meat_text:
+        if re.search(rf"\b{re.escape(term)}s?\b", meat_text):
             tags.append(tag)
 
     return list(dict.fromkeys(tags))

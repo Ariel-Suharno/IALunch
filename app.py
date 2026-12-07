@@ -188,7 +188,11 @@ def render_menu_item(
     elif info_unavailable:
         info_control = (
             '<button type="button" class="item-info-trigger item-info-unavailable" '
-            'aria-label="Allergen and calorie information unavailable" disabled>×</button>'
+            f'aria-label="Allergen information unavailable" aria-disabled="true" '
+            f'aria-describedby="{info_id}">×</button>'
+            f'<div id="{info_id}" class="item-info-content" role="tooltip" hidden>'
+            '<p>No allergen information available.</p>'
+            '</div>'
         )
     else:
         info_control = (

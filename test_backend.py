@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import backend
-from app import render_filter_options, render_menu, render_page
+from app import render_filter_options, render_menu, render_menu_item, render_page
 
 
 class MenuSourceCardTests(unittest.TestCase):
@@ -73,6 +73,21 @@ class MenuDateRenderingTests(unittest.TestCase):
                         f"<h2>{weekday} ({expected_date})</h2>",
                         rendered,
                     )
+
+
+class UnavailableAllergenTooltipTests(unittest.TestCase):
+    def test_unavailable_icon_has_hover_and_focus_tooltip(self):
+        rendered = render_menu_item("Menu item", {}, {}, {})
+
+        self.assertIn(
+            'aria-label="Allergen information unavailable" '
+            'aria-disabled="true" aria-describedby="item-info-',
+            rendered,
+        )
+        self.assertIn(
+            'role="tooltip" hidden><p>No allergen information available.</p>',
+            rendered,
+        )
 
 
 class SideCategoryRenderingTests(unittest.TestCase):
@@ -420,6 +435,29 @@ class ChefSelectionReplacementTests(unittest.TestCase):
 
 
 class MeatTagTests(unittest.TestCase):
+    def test_philly_beef_sub_ignores_rotating_selection_description(self):
+        self.assertEqual(
+            backend.get_item_meat_tags(
+                {
+                    "item_Name": "Philly Beef Sub Sandwich",
+                    "item_Type": "Chef Selection Hot Sandwich",
+                    "description": (
+                        "A rotating selection of student favorite hot "
+                        "sandwiches. Options include: Hamburger, "
+                        "Cheeseburger, Veggie Burger, Hotdog, Chicken Filet, "
+                        "Mushroom Burger, Philly Sub or Spicy Chicken Filet."
+                    ),
+                }
+            ),
+            ["Beef"],
+        )
+
+    def test_hamburger_does_not_match_the_pork_term_ham(self):
+        self.assertEqual(
+            backend.get_item_meat_tags({"item_Name": "Hamburger"}),
+            ["Beef"],
+        )
+
     def test_shared_deli_choice_description_does_not_add_other_meats(self):
         description = (
             "Chef's selection choice of a Turkey & Cheese Sub, "
