@@ -44,6 +44,7 @@ CHEF_SELECTION_CATEGORIES = {
 FULTON_CHEF_SELECTION_REPLACEMENT_TERMS = {
     "southern breaded thigh": (("breaded", "chicken", "thigh"),),
     "hot sandwich": (("sandwich",), ("burger",), ("hot dog",)),
+    "crispy chicken basket": (("chicken", "nugget"), ("nugget",)),
     "wings": (("wing",),),
     "bites": (("bites",),),
 }
@@ -327,7 +328,7 @@ def get_current_week_menu():
         if line.strip()
     ]
 
-    #today = datetime.now() + timedelta(days=21)
+    #today = datetime.now() + timedelta(days=7)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     week_headers = []
@@ -401,7 +402,7 @@ def get_current_week_menu():
 
 
 def get_mealviewer_week_menu():
-    #today = datetime.now() + timedelta(days=21)
+    #today = datetime.now() + timedelta(days=7)
     today = datetime.now()
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
@@ -542,17 +543,7 @@ def get_mealviewer_week_menu():
                                         snacks.append(combined_food)
                                 previous_food = combined_food
                             else:
-                                foods.append(name)
-                                allergens_by_food[name] = item_allergens
-                                if item_type == "fresh deli subs":
-                                    cold_meals.add(name)
-                                if item_calories is not None:
-                                    calories_by_food[name] = item_calories
-                                if category_items is not None:
-                                    category_items.append(name)
-                                if is_snack and name not in snacks:
-                                    snacks.append(name)
-                                previous_food = name
+                                continue
                         else:
                             if name in seen:
                                 if item_type == "fresh deli subs":
@@ -701,6 +692,8 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
         ):
             if is_semester_menu_text(food):
                 return
+            if food.strip().casefold().startswith(("w/", "with ")):
+                return
 
             allergens, allergen_meat_tags = separate_meat_allergens(allergens)
             dietary_tags = deduplicate_tags(
@@ -713,7 +706,7 @@ def merge_week_menus(fulton_menu, mealviewer_menu):
 
             if key in seen:
                 existing_food = seen[key]
-                if len(food) < len(existing_food):
+                if len(food) > len(existing_food):
                     index = merged_foods.index(existing_food)
                     merged_foods[index] = food
                     seen[key] = food
@@ -905,7 +898,8 @@ def get_line(food):
         "general",
         "rice",
         "sichuan",
-        "chow mein"
+        "chow mein",
+        "mandarin chicken"
     ]
 
     hot_spot = [
@@ -942,6 +936,7 @@ def get_line(food):
         "chef selection bites",
         "chicken bites",
         "popcorn chicken",
+        "chicken nugget",
         "nashville hot chicken nuggets",
         "chicken tenders",
         "tenders",

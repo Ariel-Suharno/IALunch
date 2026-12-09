@@ -292,6 +292,58 @@ class SemesterItemFilterTests(unittest.TestCase):
 
 
 class ChefSelectionReplacementTests(unittest.TestCase):
+    def test_breadstick_continuations_are_not_added_as_standalone_items(self):
+        merged = backend.merge_week_menus(
+            {
+                "Tuesday 8": [
+                    "Chef Selection Crispy Chicken Basket",
+                    "Chef Selection Hot Sandwich",
+                ]
+            },
+            {
+                "Tuesday 8": {
+                    "foods": [
+                        "w/ Whole Grain Breadstick",
+                        "Chicken Nuggets",
+                        "Chicken Gyros",
+                        "Chicken Gyros w/ Whole Grain Breadstick",
+                    ],
+                    "snacks": [],
+                    "chef_selections": {
+                        "Chef Selection Crispy Chicken Basket": [
+                            "w/ Whole Grain Breadstick",
+                            "Chicken Nuggets",
+                        ],
+                        "Chef Selection Hot Sandwich": ["Chicken Gyros"],
+                    },
+                }
+            },
+        )
+
+        self.assertNotIn("w/ Whole Grain Breadstick", merged["Tuesday 8"]["foods"])
+        self.assertIn("Chicken Nuggets", merged["Tuesday 8"]["foods"])
+        self.assertIn(
+            "Chicken Gyros w/ Whole Grain Breadstick",
+            merged["Tuesday 8"]["foods"],
+        )
+
+    def test_fulton_crispy_chicken_basket_is_replaced_by_chicken_nuggets(self):
+        merged = backend.merge_week_menus(
+            {"Thursday 19": ["Chef Selection Crispy Chicken Basket"]},
+            {
+                "Thursday 19": {
+                    "foods": ["Crispy Chicken Nuggets"],
+                    "snacks": [],
+                    "chef_selections": {},
+                }
+            },
+        )
+
+        self.assertEqual(
+            merged["Thursday 19"]["foods"],
+            ["Crispy Chicken Nuggets"],
+        )
+
     def test_fulton_bites_selection_is_replaced_by_chipotle_chicken_bites(self):
         merged = backend.merge_week_menus(
             {"Tuesday 9": ["Chef Selection Bites"]},
@@ -692,6 +744,12 @@ class CafeteriaLineTests(unittest.TestCase):
         self.assertEqual(
             backend.get_line("Chef Salad w/ Sunflower Seeds"),
             "Lettuce Chop It",
+        )
+
+    def test_chicken_nuggets_are_in_go_go_gourmet(self):
+        self.assertEqual(
+            backend.get_line("Crispy Chicken Nuggets"),
+            "Go Go Gourmet",
         )
 
     def test_tenders_with_belgian_waffle_are_in_hot_spot(self):
